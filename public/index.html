@@ -1,88 +1,13 @@
 <!doctype html>
 <html lang="ja">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="画像をアップロードして公開URLを発行するWebアプリ">
-  <title>ImageURL — Image Hosting</title>
-  <link rel="stylesheet" href="/style.css">
-</head>
-<body>
-  <div class="orb orb-a"></div>
-  <div class="orb orb-b"></div>
-
-  <main class="shell">
-    <header>
-      <a href="/" class="brand">
-        <span class="mark">↗</span>
-        <span>ImageURL</span>
-      </a>
-      <span class="pill"><i></i> R2 Image Hosting</span>
-    </header>
-
-    <section class="hero">
-      <div class="eyebrow">IMAGE HOSTING</div>
-      <h1>画像をアップロードして、<span>URLを発行。</span></h1>
-      <p>
-        画像をCloudflare R2へ保存し、Webで直接表示できる公開URLを発行します。
-        ドラッグ＆ドロップにも対応しています。
-      </p>
-    </section>
-
-    <section class="card">
-      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="画像を選択">
-        <div class="upload-icon">↑</div>
-        <strong>画像をここにドロップ</strong>
-        <span>またはクリックしてファイルを選択</span>
-        <button class="select-button" type="button">画像を選択</button>
-        <small>JPG / PNG / GIF / WebP / SVG / AVIF · 最大10 MB</small>
-        <input id="fileInput" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml,image/avif" hidden>
-      </div>
-
-      <div id="selected" class="selected hidden">
-        <div class="selected-preview">
-          <img id="preview" alt="選択した画像">
-        </div>
-        <div class="selected-info">
-          <span class="label">SELECTED IMAGE</span>
-          <strong id="fileName">image</strong>
-          <span id="fileMeta"></span>
-          <button id="uploadBtn" type="button">アップロードしてURLを発行</button>
-          <button id="cancelBtn" class="secondary" type="button">キャンセル</button>
-        </div>
-      </div>
-
-      <div id="progress" class="progress hidden">
-        <div class="spinner"></div>
-        <div>
-          <strong>アップロード中…</strong>
-          <span>Cloudflare R2へ画像を保存しています</span>
-        </div>
-      </div>
-
-      <div id="result" class="result hidden">
-        <div class="success">✓</div>
-        <div class="result-content">
-          <span class="label">YOUR IMAGE URL</span>
-          <div class="url-row">
-            <input id="urlOutput" readonly>
-            <button id="copyBtn" type="button">コピー</button>
-          </div>
-          <p id="resultMeta"></p>
-          <a id="openBtn" target="_blank" rel="noopener noreferrer">画像を開く ↗</a>
-          <div id="message" aria-live="polite"></div>
-        </div>
-      </div>
-
-      <div id="error" class="error hidden" role="alert"></div>
-    </section>
-
-    <footer>
-      <span>ImageURL</span>
-      <span>Powered by Suiten</span>
-    </footer>
-  </main>
-
-  <script src="/app.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ImageURL</title>
+    <script type="module" crossorigin src="/assets/index-DjHXYSKc.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BvOadzk5.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
 </html>

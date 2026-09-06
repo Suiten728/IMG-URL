@@ -1,202 +1,94 @@
-# ImageURL — Cloudflare Workers + R2
+# ImageURL — Self-hosted image URL service
 
-画像をCloudflare R2へアップロードし、直接表示できる公開URLを発行するWebアプリです。
+Cloudflare R2を使わず、自宅サーバーの `Image/` に画像を保存する小規模向けサービスです。
 
-## 生成されるURL
+## 主な機能
 
-```text
-https://img.example.com/32文字のランダムID.webp
-```
+- アップロード前に画像名を変更
+- `Image/*.png` / `Image/*.jpg` / `Image/*.webp` 等を確認
+- 同名ファイルが存在する場合はアップロードを拒否
+- 保存処理でも排他的作成を行い、同時アップロードによる上書きを防止
+- PNG / JPG / JPEG / GIF / WebP / AVIF
+- 1ファイル最大10MB
+- 例: `https://img.example.com/Image/my_image.png`
 
-WorkerがR2オブジェクトを配信するため、R2のファイル名を推測されにくい構成です。
+## 起動
 
-## 仕様
-
-- JPG / PNG / GIF / WebP / SVG / AVIF
-- 最大10 MB / ファイル
-- ドラッグ＆ドロップ
-- スマホ対応
-- URLコピー
-- R2保存
-- 長期キャッシュヘッダー
-- ランダムな32文字ID
-- 画像配信時のMIMEタイプ設定
-- GitHub + Cloudflare Workers向け
-- Worker経由でR2を読むため、R2バケット自体を公開する必要なし
-
-## 1. R2 Bucketを作成
-
-Cloudflare Dashboardで、
-
-**R2 Object Storage → Create bucket**
-
-からBucketを作成します。
-
-例:
-
-```text
-suiten-image-storage
-```
-
-Bucket名は小文字・数字・ハイフンで3〜63文字にします。
-
-またはWranglerから:
-
-```bash
-npx wrangler login
-npx wrangler r2 bucket create suiten-image-storage
-```
-
-## 2. wrangler.jsoncを変更
-
-次の部分を、実際のBucket名に変更します。
-
-```jsonc
-"r2_buckets": [
-  {
-    "binding": "IMAGES",
-    "bucket_name": "YOUR_R2_BUCKET_NAME"
-  }
-]
-```
-
-例えば:
-
-```jsonc
-"r2_buckets": [
-  {
-    "binding": "IMAGES",
-    "bucket_name": "suiten-image-storage"
-  }
-]
-```
-
-## 3. ローカル確認
+フロントエンドを変更した場合は、先にReact/TypeScriptを本番ビルドします。
 
 ```bash
 npm install
-npm run dev
+npm run build
 ```
 
-Wranglerのローカル環境ではR2のローカル開発用ストレージが使用されます。
+生成されたファイルは `public/` に配置されます。その後、バックエンドを起動します。
 
-本番R2を使って確認したい場合は、Cloudflareの現在のWrangler仕様に合わせてremote binding等を利用してください。
+```bash
+chmod +x run.sh
+./run.sh
+```
 
-## 4. GitHubへPush
+`http://SERVER_IP:8000` を開きます。
+
+`./run.sh` は `.venv` がない場合だけ仮想環境を作成し、依存関係を確認してから
+`0.0.0.0:8000` で起動します。起動後は別のターミナルで動作確認できます。
+
+```bash
+curl http://127.0.0.1:8000/api/health
+```
+
+## systemd
+
+`systemd/image-url.service` の `YOUR_LINUX_USER` を実ユーザー名に変更して、
+
+```bash
+sudo cp systemd/image-url.service /etc/systemd/system/image-url.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now image-url
+```
+
+## Cloudflare Tunnel
+
+`cloudflared` を自宅サーバーにインストールし、既存Tunnelの設定へ以下を追加します。
+
+```yaml
+tunnel: YOUR_TUNNEL_ID
+credentials-file: /home/YOUR_USER/.cloudflared/YOUR_TUNNEL_ID.json
+
+ingress:
+- hostname: img.suiten.site
+  service: http://localhost:8000
+- service: http_status:404
+```
+
+設定を確認してTunnelを起動します。
+
+```bash
+cloudflared tunnel ingress validate
+cloudflared tunnel run YOUR_TUNNEL_NAME
+```
+
+systemdでImageURLを起動した後にTunnelも常時起動する場合は、`cloudflared service install`
+を使い、Cloudflare Dashboardまたは `/etc/cloudflared/config.yml` で上記の転送先を設定します。
+この方式なら自宅ルーターの80/443ポートを直接公開する必要はありません。
+
+## GitHub
+
+コードだけGitHubへ置き、画像本体は自宅サーバーに保存します。
 
 ```bash
 git init
 git add .
-git commit -m "Initial ImageURL"
+git commit -m "Initial ImageURL self-hosted"
 git branch -M main
 git remote add origin https://github.com/YOUR_ACCOUNT/YOUR_REPOSITORY.git
 git push -u origin main
 ```
 
-## 5. Cloudflare Workersへ接続
+`Image/` の実画像は `.gitignore` によりGitHubへ送られません。
 
-Cloudflare Dashboard:
+## D1について
 
-**Workers & Pages → Create application → Import a repository**
+この規模ならD1は必須ではありません。ファイルシステムそのものを画像の存在チェックに利用できます。
 
-からGitHubリポジトリを選択します。
-
-`wrangler.jsonc`をリポジトリに含めているため、Workerの設定はこのファイルを基準に管理できます。
-
-CloudflareのGit連携UIでは設定項目の名称が変更される場合があります。
-
-## 6. img.suiten.site を使う
-
-今回のWorkerは、
-
-```text
-https://img.suiten.site/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.webp
-```
-
-のようなURLを発行する想定です。
-
-### 方法A: Workerをカスタムドメインにする
-
-Worker側に
-
-```text
-img.suiten.site
-```
-
-をCustom Domainとして追加します。
-
-この場合、アップロードAPIも画像配信もWorkerを通ります。
-
-この構成が、このアプリにはおすすめです。
-
-### 方法B: R2のCustom Domainを直接使う
-
-R2 Bucketの
-
-**Settings → Custom Domains → Connect Domain**
-
-から、
-
-```text
-img.suiten.site
-```
-
-をR2に直接接続する方法もあります。
-
-ただしこのアプリはWorker経由で配信する設計なので、方法Aを推奨します。
-
-## 7. URLの動作
-
-アップロード:
-
-```http
-POST /api/upload
-Content-Type: multipart/form-data
-```
-
-レスポンス:
-
-```json
-{
-  "success": true,
-  "key": "32文字のID.webp",
-  "url": "https://img.suiten.site/32文字のID.webp"
-}
-```
-
-画像取得:
-
-```http
-GET /32文字のID.webp
-```
-
-## セキュリティ・運用上の注意
-
-このアプリは「誰でもアップロードできる画像ホスティング」になります。
-
-そのため、公開運用する場合は以下の追加対策を推奨します。
-
-- 1IPあたりのアップロード回数制限
-- Cloudflare WAF / Rate Limiting
-- ファイルサイズ制限
-- MIMEタイプ・拡張子検証
-- 必要ならログ・削除機能
-- 管理者用の画像一覧・削除画面
-- 必要ならCloudflare Turnstile
-- 利用規約・削除依頼窓口
-
-現在の実装では10 MB/ファイル制限と許可MIMEタイプ検証を行っています。
-
-## 重要
-
-R2 Bucketを公開Bucketにする必要はありません。
-
-WorkerにR2 bindingを設定し、
-
-```text
-IMAGES
-```
-
-としてアクセスします。
-
-R2の認証情報やAccess Keyをブラウザへ渡す必要もありません。
+将来、投稿者・削除権限・アクセス数・管理画面などを追加する場合はSQLiteまたはD1をメタデータ用に追加できます。
